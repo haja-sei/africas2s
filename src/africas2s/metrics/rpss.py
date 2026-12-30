@@ -101,16 +101,24 @@ class RPSSMetric(MetricBase):
             fcst_yr = forecast.sel(year=yr).values  # (tercile, ...)
             fcst_cum = np.cumsum(fcst_yr, axis=0)
             obs_cum = np.cumsum(obs_oh, axis=0)
-            rps = np.nansum((fcst_cum - obs_cum) ** 2, axis=0) / 2.0
-            # Where forecast is NaN, RPS should be NaN
-            fcst_nan = np.isnan(fcst_yr[0])
-            if fcst_nan.any():
-                rps[fcst_nan] = np.nan
+            # rps = np.nansum((fcst_cum - obs_cum) ** 2, axis=0) / 2.0
+            # # Where forecast is NaN, RPS should be NaN
+            # fcst_nan = np.isnan(fcst_yr[0])
+            # if fcst_nan.any():
+            #     rps[fcst_nan] = np.nan
 
+            # clim_cum = np.array([1 / 3, 2 / 3, 1.0]).reshape((-1,) + (1,) * len(obs_yr.shape))
+            # rps_clim = np.nansum((clim_cum - obs_cum) ** 2, axis=0) / 2.0
+            # if nan_mask.any():
+            #     rps_clim[nan_mask] = np.nan
+            # To handle where the area with dry season which gives lower tercile and upper tercile the same values
+            rps = np.nansum((fcst_cum - obs_cum) ** 2, axis=0) / 2.0
             clim_cum = np.array([1 / 3, 2 / 3, 1.0]).reshape((-1,) + (1,) * len(obs_yr.shape))
             rps_clim = np.nansum((clim_cum - obs_cum) ** 2, axis=0) / 2.0
-            if nan_mask.any():
-                rps_clim[nan_mask] = np.nan
+            # Use identical validity masks for both scores.
+            invalid = (nan_mask | ~np.isfinite(t67) | ~np.isfinite(fcst_yr).all(axis=0))
+            rps = np.where(invalid, np.nan, rps)
+            rps_clim = np.where(invalid, np.nan, rps_clim)
 
             rps_da = xr.DataArray(rps, dims=spatial_dims, coords=spatial_coords)
             rps_clim_da = xr.DataArray(rps_clim, dims=spatial_dims, coords=spatial_coords)
